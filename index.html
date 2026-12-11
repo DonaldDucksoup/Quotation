@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quotation Management System</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--p:#004098;--ph:#003070;--pl:#e6eef8;--s:#6b9e32;--bg:#f4f7f9;--sf:#fff;--tm:#2c3e50;--tmu:#7f8c8d;--bc:#e2e8f0;--bh:#cbd5e1;--d:#ef4444;--dl:#fef2f2;--r:10px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--tm);padding:30px 20px;font-size:14px;line-height:1.5}
+  .wrap{max-width:1280px;margin:0 auto}
+  .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:16px}
+  h1{font-size:24px;color:var(--p);font-weight:700;display:flex;align-items:center;gap:12px}
+  h1::before{content:'';display:inline-block;width:8px;height:24px;background:var(--s);border-radius:4px}
+  h1 span.badge{font-size: 12px; background: var(--pl); color: var(--p); padding: 4px 8px; border-radius: 4px;}
+  .tabs{display:flex;gap:10px;margin-bottom:20px;border-bottom:2px solid var(--bc)}
+  .tab-btn{padding:12px 24px;border:none;background:none;font-size:15px;font-weight:600;color:var(--tmu);border-bottom:3px solid transparent;cursor:pointer;margin-bottom:-2px;transition:all .2s}
+  .tab-btn:hover{color:var(--p)}
+  .tab-btn.active{color:var(--p);border-bottom-color:var(--p)}
+  .tab-content{display:none;animation:fadeIn .3s ease}
+  .tab-content.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+  button{cursor:pointer;border-radius:6px;transition:all .2s;font-family:inherit;font-weight:500;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+  .btn-p{background:linear-gradient(135deg,#0056b3,var(--p));color:#fff;border:none;padding:10px 20px;box-shadow:0 4px 10px rgba(0,64,152,.2)}
+  .btn-p:hover{background:linear-gradient(135deg,var(--ph),#001f4d);box-shadow:0 6px 14px rgba(0,64,152,.3);transform:translateY(-1px)}
+  .btn-d{background:#fff;color:var(--tm);border:1px solid var(--bc);padding:10px 20px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .btn-d:hover{color:var(--p);border-color:var(--p);background:var(--pl)}
+  .btn-danger{background:#fff;color:var(--d);border:1px solid #fecaca;padding:6px 12px;font-size:12px;border-radius:4px}
+  .btn-danger:hover{background:var(--dl);border-color:var(--d)}
+  .btn-view{background:var(--pl);color:var(--p);border:1px solid transparent;padding:6px 12px;font-size:12px;border-radius:4px}
+  .btn-view:hover{background:var(--p);color:#fff}
+  .entry-wrap{background:var(--sf);border-radius:16px;box-shadow:0 10px 40px rgba(15,23,42,.07);border:1px solid var(--bc);overflow:hidden;max-width:1240px;margin:0 auto;}
+  .entry-header{padding:18px 26px;background:linear-gradient(90deg,#f1f6fd 0%,#f8fafc 55%,#fff 100%);border-bottom:1px solid var(--bc);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  .entry-title{font-size:16px;font-weight:800;color:var(--p);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .entry-title span.meta{font-size:12px;color:var(--tmu);font-weight:400}
+
+  /* ===== 产品名驱动：首栏输入 ===== */
+  .seed-panel{padding:24px;background:linear-gradient(180deg,#fbfdff 0%,#fff 100%);border-bottom:1px solid var(--bc)}
+  .seed-hint{font-size:12px;color:var(--tmu);margin-bottom:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .seed-hint kbd{background:var(--bg);border:1px solid var(--bh);border-bottom-width:2px;border-radius:4px;padding:2px 6px;font-size:11px;font-family:inherit;color:var(--tm)}
+  .seed-box{display:flex;gap:10px;align-items:stretch}
+  .seed-box textarea{
+    flex:1;min-height:118px;height:118px;padding:12px 14px;border:1px solid var(--bc);border-radius:10px;
+    font-size:14px;font-family:inherit;line-height:1.6;outline:none;resize:vertical;
+    transition:all .2s;background:#fff;overflow:auto;
+  }
+  /* 多行 placeholder：保证 4 行完整显示、不被裁切 */
+  .seed-box textarea::placeholder{white-space:pre-line;color:#94a3b8;opacity:1}
+  .seed-box textarea:focus{border-color:var(--p);box-shadow:0 0 0 3px var(--pl)}
+  .seed-box .btn-p{height:auto;align-self:stretch;padding:0 24px;white-space:nowrap;border-radius:10px}
+  .seed-meta{font-size:12px;color:var(--s);font-weight:600;margin-top:10px;min-height:16px}
+
+  /* ===== 产品录入栏（紧凑版） ===== */
+  .product-list{display:flex;flex-direction:column;gap:12px;padding:16px;background:#fff}
+  .product-block{
+    position:relative;border:1px solid var(--bc);border-radius:10px;padding:0;overflow:hidden;
+    background:#fff;transition:border-color .18s, box-shadow .18s;
+  }
+  .product-block:hover{border-color:#b9d3ee}
+  .product-block:focus-within{border-color:var(--p);box-shadow:0 0 0 3px rgba(0,64,152,.07)}
+
+  /* 栏头：一行搞定，矮 */
+  .product-block-head{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:6px 10px;background:#f3f7fd;border-bottom:1px solid var(--bc);
+  }
+  .product-block-head .idx{
+    font-size:11px;font-weight:800;color:#fff;flex:none;
+    background:var(--p);padding:2px 8px;border-radius:10px;line-height:1.5;
+  }
+  .product-block-head .head-name{
+    flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--p);
+    line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .product-block-head .head-right{display:flex;align-items:center;gap:8px;flex:none}
+  .product-block-head .saved-tag{font-size:11px;color:var(--s);font-weight:700;display:none}
+  .btn-del-block{
+    background:#fff;color:var(--d);border:1px solid #fecaca;
+    padding:2px 8px;font-size:11px;border-radius:5px;font-weight:600;line-height:1.5;
+  }
+  .btn-del-block:hover{background:var(--dl);border-color:var(--d);color:#dc2626}
+
+  /* 所有字段统一紧凑网格：一行放下多个 */
+  .product-block .qe-row-main,
+  .product-block .qe-row-sub{
+    display:grid;gap:8px 10px;align-items:end;
+  }
+  /* 主行一行放下全部 8 字段 + 保存按钮 */
+  .product-block .qe-row-main{
+    grid-template-columns:minmax(210px,2.6fr) minmax(72px,.7fr) 76px 70px minmax(104px,.85fr) 72px 72px 82px 80px;
+    margin:10px 10px 0;
+  }
+  .product-block .qe-row-sub{
+    grid-template-columns:1.1fr 1.4fr auto auto;
+    margin:8px 10px 10px;
+  }
+
+  .qe-field{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .qe-field label{
+    font-size:10.5px;font-weight:600;color:var(--tmu);text-transform:uppercase;
+    letter-spacing:.02em;display:block;line-height:1.2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .qe-field input, .qe-field select{
+    width:100%;padding:5px 8px;border:1px solid var(--bc);border-radius:6px;
+    font-size:12.5px;line-height:1.3;background:#fff;outline:none;transition:all .15s;
+    font-family:inherit;height:30px;
+  }
+  .qe-field input::placeholder{color:#a3b1c2;opacity:1;font-size:12.5px}
+  .qe-field input:hover, .qe-field select:hover{border-color:var(--bh)}
+  .qe-field input:focus, .qe-field select:focus{border-color:var(--p);box-shadow:0 0 0 2px var(--pl)}
+  .qe-field input:disabled{background:#f8fafc;color:#64748b;cursor:not-allowed}
+
+  /* 产品名输入 + 翻译按钮 */
+  .qe-with-btn{display:flex;gap:4px;align-items:center}
+  .qe-with-btn input{flex:1;min-width:0}
+  .p-transBtn{
+    flex:none;height:30px;padding:0 8px;font-size:11px;font-weight:700;
+    border-radius:6px;background:var(--pl);color:var(--p);border:1px solid transparent;
+  }
+  .p-transBtn:hover{background:var(--p);color:#fff}
+  /* 翻译结果：始终一行，绝不换行（放不下就各自省略） */
+  .name-chips{
+    margin-top:3px;display:flex;gap:4px;flex-wrap:nowrap;min-height:0;
+    overflow:hidden;white-space:nowrap;
+  }
+  .name-chip{
+    display:inline-flex;align-items:center;gap:3px;font-size:10px;line-height:1.25;
+    padding:1px 6px;border-radius:7px;background:#eef4fc;color:var(--p);
+    border:1px solid #d7e5f5;min-width:0;flex:1 1 0;overflow:hidden;
+  }
+  .name-chip .k{font-weight:800;font-size:8.5px;opacity:.65;flex:none}
+  .name-chip .v{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .name-chip.empty{display:none}
+
+  /* ===== 可选字段：小标签 + 点击展开 ===== */
+  .toggle-field{align-self:center;min-width:0;transition:min-width .26s ease}
+  /* 勾选后给展开的输入框留出可用宽度 */
+  .toggle-field:has(input:checked){min-width:170px}
+  .toggle-body input{width:100%;height:30px}
+  .toggle-label{
+    display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;
+    padding:2px 9px;border:1px dashed var(--bh);border-radius:14px;background:#fff;
+    transition:all .18s ease;width:max-content;
+  }
+  .toggle-label:hover{border-color:var(--p);background:#f6faff;color:var(--p)}
+  .toggle-label input[type="checkbox"]{width:12px;height:12px;margin:0;cursor:pointer;flex:none;border-radius:3px}
+  .toggle-label span{font-size:10.5px;font-weight:700;color:var(--tmu);letter-spacing:.02em;transition:color .18s}
+  .toggle-label:hover span{color:var(--p)}
+  .toggle-field:has(input:checked) .toggle-label{
+    border-style:solid;border-color:#b9d3ee;background:var(--pl);
+  }
+  .toggle-field:has(input:checked) .toggle-label span{color:var(--p)}
+  .toggle-field:has(input:checked) .toggle-label span::before{content:'✓ ';}
+
+  /* 展开体：默认高度 0、不可见，勾选后动画展开 */
+  .toggle-body{
+    max-height:0;opacity:0;overflow:hidden;transform:translateY(-4px);
+    transition:max-height .26s ease, opacity .2s ease, transform .26s ease, margin-top .26s ease;
+    margin-top:0;
+  }
+  .toggle-field:has(input:checked) .toggle-body{
+    max-height:44px;opacity:1;transform:translateY(0);margin-top:5px;
+  }
+
+  .btn-save-lg{padding:0 12px;font-size:12.5px;font-weight:600;border-radius:6px;height:30px;width:100%;white-space:nowrap;}
+
+  /* 窄屏：逐级回退 */
+  @media(max-width:1180px){
+    .product-block .qe-row-main{grid-template-columns:1.6fr 1.1fr .9fr .8fr 1fr .8fr .8fr}
+    .product-block .qe-row-main > .qe-field:last-child{grid-column:1 / -1}
+    .product-block .qe-row-main > .qe-field:last-child .btn-save-lg{max-width:180px;margin-left:auto}
+  }
+  @media(max-width:980px){
+    .product-block .qe-row-main{grid-template-columns:1fr 1fr 1fr 1fr}
+    .product-block .qe-row-sub{grid-template-columns:1fr 1fr}
+  }
+  @media(max-width:640px){
+    .product-block .qe-row-main{grid-template-columns:1fr 1fr}
+    .product-block .qe-row-sub{grid-template-columns:1fr 1fr}
+  }
+  .entry-footer{padding:16px 26px;border-top:1px solid var(--bc);background:#f8fafc;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  .entry-hint{font-size:12.5px;color:var(--tmu);display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.6}
+  .entry-hint kbd{background:#fff;border:1px solid var(--bh);border-bottom-width:2px;border-radius:5px;padding:2px 7px;font-size:11px;font-family:inherit;color:var(--tm)}
+  .entry-tools{display:flex;gap:10px;align-items:center}
+
+  .filters{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;background:var(--sf);padding:16px;border-radius:var(--r);box-shadow:0 2px 10px rgba(0,0,0,.03);border:1px solid var(--bc);align-items:center}
+  .filter-group{display:flex;align-items:center;gap:8px}
+  .filter-group label{font-size:13px;font-weight:600;color:var(--tmu);white-space:nowrap}
+  .filter-group input,.filter-group select{padding:8px 12px;border:1px solid var(--bc);border-radius:6px;font-size:13px;outline:none;transition:border-color .2s}
+  .filter-group input:focus,.filter-group select:focus{border-color:var(--p)}
+  .filter-group input[type="text"]{width: 200px;}
+  .filter-group input[type="date"]{width: 130px;}
+  .actions-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:12px}
+  .actions-left{display:flex;gap:12px;align-items:center}
+  .actions-left span{font-size:13px;color:var(--tmu)}
+  .table-wrap{background:var(--sf);border-radius:var(--r);box-shadow:0 4px 20px rgba(0,0,0,.03);overflow:hidden;border:1px solid var(--bc)}
+  table{width:100%;border-collapse:collapse;text-align:left}
+  th{background:#f8fafc;color:var(--tmu);font-weight:600;font-size:13px;padding:16px;border-bottom:1px solid var(--bc);white-space:nowrap;text-transform:uppercase}
+  td{padding:16px;border-bottom:1px solid var(--bc);vertical-align:middle;white-space:nowrap;font-size:13.5px}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background-color:#f8fbff}
+  .empty{text-align:center;color:var(--tmu);padding:60px 0!important;font-size:15px}
+  input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:18px;height:18px;border:2px solid var(--bh);border-radius:4px;outline:none;cursor:pointer;position:relative;transition:all .2s;background:#fff;vertical-align:middle}
+  input[type="checkbox"]:checked{background-color:var(--p);border-color:var(--p)}
+  input[type="checkbox"]:checked::after{content:'';position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.6);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:1000;opacity:0;transition:opacity .3s}
+  .modal-overlay.show{display:flex;opacity:1}
+  .modal{background:#fff;border-radius:var(--r);width:960px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 40px rgba(0,0,0,.2);transform:scale(.95);transition:transform .3s}
+  .modal-overlay.show .modal{transform:scale(1)}
+  .modal-header{padding:20px 24px;border-bottom:1px solid var(--bc);display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border-radius:var(--r) var(--r) 0 0}
+  .modal-title{font-size:18px;font-weight:700;color:var(--p)}
+  .modal-close{background:none;border:none;font-size:24px;color:var(--tmu);cursor:pointer;line-height:1}
+  .modal-close:hover{color:var(--d)}
+  .modal-body{padding:24px;overflow-y:auto;flex:1}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px 24px}
+  .form-group{display:flex;flex-direction:column;gap:6px}
+  .form-group.full{grid-column:span 2}
+  .form-label{font-size:13px;font-weight:600;color:var(--tm);display:flex;align-items:center}
+  .form-label .required{color:var(--d);margin-left:4px}
+  input[type="text"],input[type="number"],input[type="date"],select,textarea{width:100%;padding:10px 14px;border:1px solid var(--bc);border-radius:6px;font-size:14px;color:var(--tm);background:#fff;outline:none;transition:all .2s;font-family:inherit}
+  input:focus,select:focus,textarea:focus{border-color:var(--p);box-shadow:0 0 0 3px var(--pl)}
+  textarea{resize:vertical;min-height:80px}
+  .help-text{font-size:12px;color:var(--tmu);margin-top:2px}
+  input:disabled,select:disabled,textarea:disabled{background-color:#f8fafc;color:#64748b;cursor:not-allowed;border-color:#e2e8f0}
+  .modal-footer{padding:16px 24px;border-top:1px solid var(--bc);display:flex;justify-content:flex-end;gap:12px;background:#f8fafc;border-radius:0 0 var(--r) var(--r)}
+  .toast{position:fixed;top:30px;left:50%;transform:translateX(-50%) translateY(-20px);background:#1e293b;color:#fff;padding:12px 24px;border-radius:8px;font-size:14px;z-index:2000;opacity:0;transition:all .3s;pointer-events:none;box-shadow:0 10px 20px rgba(0,0,0,.15)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .badge-term{display:inline-block;padding:4px 10px;border-radius:20px;font-weight:600;font-size:12px;background:var(--pl);color:var(--p);margin-bottom:4px}
+  .text-sub{font-size:12px;color:var(--tmu)}
+  .meta-time{font-size:10.5px;color:var(--tmu);margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>Quotation System <span class="badge">Cloud Sync</span></h1>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tabEntryBtn" onclick="switchTab('entry')">New Quotation</button>
+    <button class="tab-btn" id="tabRecordsBtn" onclick="switchTab('records')">Records & Export</button>
+  </div>
+
+  <!-- ================= TAB 1 : 产品名驱动录入 ================= -->
+  <div class="tab-content active" id="tabEntry">
+    <div class="entry-wrap">
+      <div class="entry-header">
+        <div class="entry-title">
+          <span>New Quotation</span>
+          <span class="meta">Last saved: <b id="qMetaTime" style="color:var(--p);">--</b></span>
+        </div>
+        <div class="entry-tools">
+          <button class="btn-d" id="clearAllBtn" style="padding:6px 14px;font-size:13px;">清空全部</button>
+        </div>
+      </div>
+
+      <!-- 首栏：产品名输入（换行分割 → 生成多个录入栏） -->
+      <div class="seed-panel" id="seedPanel">
+        <div class="seed-hint">
+          <span>每行一个产品，输入中文或英文均可，按 <kbd>Enter</kbd> 生成录入栏（<kbd>Shift</kbd>+<kbd>Enter</kbd> 换行）</span>
+        </div>
+        <div class="seed-box">
+          <textarea id="seedInput" placeholder="例如：&#10;尿素&#10;Ammonium Sulphate&#10;磷酸一铵"></textarea>
+          <button class="btn-p" id="seedGoBtn">生成录入栏</button>
+        </div>
+        <div class="seed-meta" id="seedMeta"></div>
+      </div>
+
+      <!-- 生成的产品录入栏 -->
+      <div class="product-list" id="productList" style="display:none;"></div>
+
+      <div class="entry-footer">
+        <div class="entry-hint">
+          <kbd>Enter</kbd> 保存当前产品 · 产品名框失焦自动翻译中/英 · 任意产品名改动后另一方自动同步
+        </div>
+        <div class="entry-tools">
+          <button class="btn-p" id="saveAllBtn" style="display:none;">全部保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 2 ================= -->
+  <div class="tab-content" id="tabRecords">
+    <div class="filters">
+      <div class="filter-group">
+        <label>Product:</label>
+        <input type="text" id="searchProduct" placeholder="Search name...">
+      </div>
+      <div class="filter-group">
+        <label>Salesperson:</label>
+        <select id="searchSalesperson">
+          <option value="">All</option>
+          <option value="Thaigo">Thaigo</option>
+          <option value="Luiz">Luiz</option>
+          <option value="Humberto">Humberto</option>
+          <option value="Daniel">Daniel</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Date:</label>
+        <input type="date" id="searchDateFrom">
+        <span style="color:var(--tmu)">-</span>
+        <input type="date" id="searchDateTo">
+      </div>
+      <button class="btn-d" id="resetFilters" style="padding:8px 16px; font-size:13px;">Reset</button>
+    </div>
+
+    <div class="actions-bar">
+      <div class="actions-left">
+        <span>Please select records first</span>
+        <button class="btn-d" id="copyBtn">Copy Table</button>
+        <button class="btn-d" id="exportBtn">Export Excel</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 50px; text-align: center;"><input type="checkbox" id="selectAll"></th>
+            <th>Date</th>
+            <th>Product Name</th>
+            <th>Code</th>
+            <th>Customer / Supplier</th>
+            <th>Salesperson</th>
+            <th>Trade Term</th>
+            <th>Price (USD)</th>
+            <th>MOQ</th>
+            <th style="text-align: center;">Action</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="10" class="empty">Loading data from cloud...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<datalist id="portList">
+  <option value="Shanghai">China</option><option value="Qingdao">China</option><option value="Ningbo">China</option>
+  <option value="Shenzhen">China</option><option value="Guangzhou">China</option><option value="Tianjin">China</option>
+  <option value="Xiamen">China</option><option value="Dalian">China</option><option value="Manzanillo">Mexico</option>
+  <option value="Navegantes">Brazil</option><option value="Santos">Brazil</option><option value="Itapoa">Brazil</option>
+  <option value="Buenaventura">Colombia</option><option value="Callao">Peru</option><option value="San Antonio">Chile</option>
+  <option value="Valparaiso">Chile</option><option value="Buenos Aires">Argentina</option><option value="Montevideo">Uruguay</option>
+  <option value="Cartagena">Colombia</option><option value="Guayaquil">Ecuador</option><option value="Puerto Cortes">Honduras</option>
+</datalist>
+
+<!-- 只读查看模态框 -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">View Quotation</div>
+      <button class="modal-close" id="closeModalBtn">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Product Name (CN)</label>
+          <input type="text" id="vNameCn" disabled>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Product Name (EN)</label>
+          <input type="text" id="vNameEn" disabled>
+        </div>
+        <div class="form-group"><label class="form-label">Code</label><input type="text" id="vCode" disabled></div>
+        <div class="form-group"><label class="form-label">Customer</label><input type="text" id="vCustomer" disabled></div>
+        <div class="form-group"><label class="form-label">Salesperson</label><input type="text" id="vSalesperson" disabled></div>
+        <div class="form-group"><label class="form-label">Designated Supplier</label><input type="text" id="vSupplier" disabled></div>
+        <div class="form-group"><label class="form-label">MOQ (kg)</label><input type="text" id="vMoq" disabled></div>
+        <div class="form-group"><label class="form-label">Package</label><input type="text" id="vPackaging" disabled></div>
+        <div class="form-group"><label class="form-label">Trade Term</label><input type="text" id="vTradeTerm" disabled></div>
+        <div class="form-group"><label class="form-label">Port</label><input type="text" id="vPort" disabled></div>
+        <div class="form-group"><label class="form-label">Price (USD/kg)</label><input type="text" id="vPrice" disabled></div>
+        <div class="form-group"><label class="form-label">Quotation Date</label><input type="text" id="vQuoteDate" disabled></div>
+        <div class="form-group full"><label class="form-label">Specification</label><input type="text" id="vSpec" disabled></div>
+        <div class="form-group full"><label class="form-label">Lead Time / Tips</label><textarea id="vRemarks" disabled></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-d" id="cancelBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const SUPABASE_URL = 'https://ztekvjtatpspoyiwviab.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_OhVVHaVlsyaN2PN_OrCc5g_tOXPRXfk';
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let records = [];
+  const $ = id => document.getElementById(id);
+
+  /* ============ 工具 ============ */
+  function fmtTime(iso) {
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso).slice(0, 16).replace('T', ' ');
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    } catch (e) { return String(iso).slice(0, 16).replace('T', ' '); }
+  }
+  function escapeHTML(str) {
+    if (str == null) return '';
+    return String(str).replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag]));
+  }
+  function nullIfEmpty(v) { const s = (v == null ? '' : String(v)).trim(); return s === '' ? null : s; }
+  function todayStr() { return new Date().toISOString().split('T')[0]; }
+
+  // 判断文本是否含中文
+  function hasChinese(s) { return /[\u4e00-\u9fff]/.test(s || ''); }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const toast = $('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  window.switchTab = function(tab) {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    if (tab === 'entry') {
+      $('tabEntryBtn').classList.add('active');
+      $('tabEntry').classList.add('active');
+      const seed = $('seedInput');
+      if (seed) seed.focus();
+    } else {
+      $('tabRecordsBtn').classList.add('active');
+      $('tabRecords').classList.add('active');
+    }
+  };
+
+  /* ============ 云端数据 ============ */
+  async function init() {
+    await loadData();
+    bindEvents();
+    bindSeedUI();
+    $('qMetaTime').textContent = fmtTime(new Date().toISOString());
+  }
+
+  async function loadData() {
+    const tbody = $('tbody');
+    tbody.innerHTML = '<tr><td colspan="10" class="empty">Loading data from cloud...</td></tr>';
+    try {
+      const { data, error } = await supabaseClient.from('quotations').select('*').order('id', { ascending: false });
+      if (error) throw error;
+      records = data || [];
+      renderTable();
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="10" class="empty" style="color:var(--d)">Cloud load failed: ${escapeHTML(err.message || err)} <button class="btn-d" style="margin-left:12px;padding:4px 12px;font-size:12px;" onclick="retryLoad()">Retry</button></td></tr>`;
+    }
+  }
+  window.retryLoad = function() { loadData(); };
+
+  function renderTable() {
+    const tbody = $('tbody');
+    tbody.innerHTML = '';
+    $('selectAll').checked = false;
+    const searchProd = $('searchProduct').value.toLowerCase().trim();
+    const searchSales = $('searchSalesperson').value;
+    const dateFrom = $('searchDateFrom').value;
+    const dateTo = $('searchDateTo').value;
+    const filteredRecords = records.filter(r => {
+      const nameEn = (r.name_en || '').toLowerCase();
+      const nameCn = (r.name_cn || '').toLowerCase();
+      if (searchProd && !nameEn.includes(searchProd) && !nameCn.includes(searchProd)) return false;
+      if (searchSales && r.salesperson !== searchSales) return false;
+      const quoteDate = r.quote_date || '';
+      if (dateFrom && quoteDate < dateFrom) return false;
+      if (dateTo && quoteDate > dateTo) return false;
+      return true;
+    });
+    if (filteredRecords.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" class="empty">No matching records found.</td></tr>';
+      return;
+    }
+    filteredRecords.forEach(r => {
+      const tr = document.createElement('tr');
+      const supplierText = r.supplier === 'Not Specified' ? '' : `<div class="text-sub" style="margin-top:4px;">Supplier: ${escapeHTML(r.supplier)}</div>`;
+      const updatedText = r.updated_at ? `<div class="meta-time">编辑于 ${fmtTime(r.updated_at)}</div>` : '';
+      tr.innerHTML = `
+        <td style="text-align: center;"><input type="checkbox" class="row-checkbox" value="${r.id}"></td>
+        <td style="color:var(--tmu); font-size:13px;">${r.quote_date || ''}${updatedText}</td>
+        <td><div style="font-weight:600; margin-bottom:2px;">${escapeHTML(r.name_en || r.name_cn || '-')}</div><div class="text-sub">${escapeHTML(r.name_cn || '')}</div></td>
+        <td style="font-family:monospace; font-size:13px;">${escapeHTML(r.code || '-')}</td>
+        <td><div style="font-weight:500;">${escapeHTML(r.customer)}</div>${supplierText}</td>
+        <td>${escapeHTML(r.salesperson || '-')}</td>
+        <td><span class="badge-term">${r.trade_term}</span><div class="text-sub">${escapeHTML(r.port || '-')}</div></td>
+        <td style="font-weight:700; color:var(--p); font-size:15px;">${r.price ? '$' + Number(r.price).toFixed(2) : '-'}</td>
+        <td>${escapeHTML(r.moq || '-')}</td>
+        <td style="text-align: center;">
+          <button class="btn-view" onclick="viewRecord(${r.id})">View</button>
+          <button class="btn-danger" style="margin-left:4px;" onclick="deleteRecord(${r.id})">Delete</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  /* ============ 翻译 ============ */
+  async function doTranslate(text, from, to) {
+    if (!text.trim()) return text;
+    const langMap = { 'zh-Hans': 'zh-CN', 'en': 'en' };
+    try {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${langMap[from] || from}|${langMap[to] || to}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data && data.responseData && data.responseData.translatedText) {
+        return data.responseData.translatedText.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+      }
+      return text;
+    } catch (e) { return text; }
+  }
+
+  /* ============ 产品名驱动录入 ============ */
+  const productBlocks = []; // { el, refs }
+  let seedCounter = 0;
+
+  function buildProductBlock(rawName) {
+    seedCounter++;
+    const block = document.createElement('div');
+    block.className = 'product-block';
+    block.innerHTML = `
+      <div class="product-block-head">
+        <span class="idx">#${productBlocks.length + 1}</span>
+        <span class="head-name"></span>
+        <span class="head-right">
+          <span class="saved-tag">✓ 已保存</span>
+          <button class="btn-del-block" type="button">移除</button>
+        </span>
+      </div>
+      <div class="qe-row-main">
+        <div class="qe-field">
+          <label>Product Name <span style="color:var(--d)">*</span></label>
+          <div class="qe-with-btn">
+            <input type="text" class="p-name" placeholder="输入产品名，中英文均可" autocomplete="off">
+            <button class="p-transBtn" type="button" title="重新翻译">译</button>
+          </div>
+          <div class="name-chips p-namePair"></div>
+        </div>
+        <div class="qe-field">
+          <label>Customer <span style="color:var(--d)">*</span></label>
+          <input type="text" class="p-customer" placeholder="Customer name" autocomplete="off">
+        </div>
+        <div class="qe-field">
+          <label>👤 User</label>
+          <select class="p-salesperson">
+            <option value="">-</option>
+            <option value="Thaigo">Thaigo</option>
+            <option value="Luiz">Luiz</option>
+            <option value="Humberto">Humberto</option>
+            <option value="Daniel">Daniel</option>
+          </select>
+        </div>
+        <div class="qe-field">
+          <label>Incoterms</label>
+          <select class="p-tradeTerm">
+            <option value="FOB">FOB</option>
+            <option value="CIF">CIF</option>
+          </select>
+        </div>
+        <div class="qe-field">
+          <label class="p-portLabel">Port <span style="color:var(--d)">*</span></label>
+          <input type="text" class="p-port" list="portList" placeholder="Port" autocomplete="off">
+        </div>
+        <div class="qe-field">
+          <label class="p-priceLabel">Price <span style="color:var(--d)">*</span></label>
+          <input type="number" class="p-price" placeholder="0.00" step="0.01" min="0">
+        </div>
+        <div class="qe-field">
+          <label>MOQ</label>
+          <input type="text" class="p-moq" placeholder="e.g. 100" autocomplete="off">
+        </div>
+        <div class="qe-field">
+          <label>Package</label>
+          <input type="text" class="p-package" placeholder="25kg/bag" autocomplete="off">
+        </div>
+        <div class="qe-field">
+          <button class="btn-p btn-save-lg p-saveBtn" type="button">保存本条</button>
+        </div>
+      </div>
+      <div class="qe-row-sub">
+        <div class="qe-field">
+          <label>Specification</label>
+          <input type="text" class="p-spec" placeholder="Optional" autocomplete="off">
+        </div>
+        <div class="qe-field">
+          <label>Lead Time / Tips</label>
+          <input type="text" class="p-remarks" placeholder="Optional" autocomplete="off">
+        </div>
+        <div class="qe-field toggle-field" data-toggle>
+          <label class="toggle-label">
+            <input type="checkbox" class="p-codeCheck" id="codeChk_${seedCounter}">
+            <span>+ Code</span>
+          </label>
+          <div class="toggle-body">
+            <input type="text" class="p-code" placeholder="HS/NCM" autocomplete="off">
+          </div>
+        </div>
+        <div class="qe-field toggle-field" data-toggle>
+          <label class="toggle-label">
+            <input type="checkbox" class="p-supplierCheck" id="supChk_${seedCounter}">
+            <span>+ Supplier</span>
+          </label>
+          <div class="toggle-body">
+            <input type="text" class="p-supplier" placeholder="Supplier name" autocomplete="off">
+          </div>
+        </div>
+      </div>
+    `;
+
+    const refs = {
+      block,
+      name: block.querySelector('.p-name'),
+
+      namePair: block.querySelector('.p-namePair'),
+      headName: block.querySelector('.head-name'),
+      transBtn: block.querySelector('.p-transBtn'),
+      customer: block.querySelector('.p-customer'),
+      salesperson: block.querySelector('.p-salesperson'),
+      tradeTerm: block.querySelector('.p-tradeTerm'),
+      port: block.querySelector('.p-port'),
+      price: block.querySelector('.p-price'),
+      portLabel: block.querySelector('.p-portLabel'),
+      priceLabel: block.querySelector('.p-priceLabel'),
+      moq: block.querySelector('.p-moq'),
+      package: block.querySelector('.p-package'),
+      codeCheck: block.querySelector('.p-codeCheck'),
+      code: block.querySelector('.p-code'),
+      supplierCheck: block.querySelector('.p-supplierCheck'),
+      supplier: block.querySelector('.p-supplier'),
+      remarks: block.querySelector('.p-remarks'),
+      spec: block.querySelector('.p-spec'),
+      saveBtn: block.querySelector('.p-saveBtn'),
+      delBtn: block.querySelector('.btn-del-block'),
+      idxEl: block.querySelector('.idx'),
+      savedTag: block.querySelector('.saved-tag'),
+      // 翻译缓存
+      cn: '', en: '',
+      lastInput: '',
+      transSeq: 0
+    };
+
+    // 初始化名称
+    refs.name.value = rawName || '';
+    if (rawName) {
+      // 初始根据语言判断填入 cn/en
+      if (hasChinese(rawName)) { refs.cn = rawName; refs.en = ''; }
+      else { refs.en = rawName; refs.cn = ''; }
+      updateNamePair(refs);
+      // 初始自动翻译一次
+      autoTranslate(refs, rawName, false);
+    } else {
+      updateNamePair(refs);
+    }
+
+    // Incoterms 联动
+    function updateTerm() {
+      const isFOB = refs.tradeTerm.value === 'FOB';
+      refs.portLabel.innerHTML = (isFOB ? 'Port of Loading' : 'Port of Destination') + ' <span style="color:var(--d)">*</span>';
+      refs.port.placeholder = isFOB ? 'Shanghai' : 'Manzanillo';
+      refs.priceLabel.innerHTML = (isFOB ? 'FOB Price' : 'CIF Price') + ' <span style="color:var(--d)">*</span>';
+    }
+    updateTerm();
+    refs.tradeTerm.addEventListener('change', updateTerm);
+
+    // Code / Supplier：勾选后动画展开（动画由 CSS :has 控制），展开完成再聚焦
+    function bindToggle(checkEl, inputEl) {
+      checkEl.addEventListener('change', function() {
+        if (this.checked) {
+          // 等动画展开后再聚焦，避免聚焦打断动画
+          setTimeout(() => inputEl.focus(), 180);
+        } else {
+          inputEl.value = '';
+        }
+      });
+    }
+    bindToggle(refs.codeCheck, refs.code);
+    bindToggle(refs.supplierCheck, refs.supplier);
+
+    // 产品名失焦：自动翻译
+    refs.name.addEventListener('blur', () => {
+      const val = refs.name.value.trim();
+      if (!val) { refs.cn = ''; refs.en = ''; updateNamePair(refs); return; }
+      if (val === refs.lastInput) return; // 内容未变，无需重复翻译
+      refs.lastInput = val;
+      autoTranslate(refs, val, true);
+    });
+    // 点击翻译按钮强制翻译
+    refs.transBtn.addEventListener('click', () => {
+      const val = refs.name.value.trim();
+      if (!val) { showToast('请先输入产品名'); refs.name.focus(); return; }
+      refs.lastInput = val;
+      autoTranslate(refs, val, true);
+    });
+
+    // 保存
+    refs.saveBtn.addEventListener('click', () => saveProductBlock(refs));
+    // 移除
+    refs.delBtn.addEventListener('click', () => removeProductBlock(refs));
+    // Enter 保存本条
+    const enterFields = block.querySelectorAll('.p-customer, .p-port, .p-price, .p-moq, .p-package, .p-code, .p-supplier, .p-remarks, .p-spec, .p-salesperson, .p-tradeTerm');
+    enterFields.forEach(el => {
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveProductBlock(refs); }
+      });
+    });
+
+    return { el: block, refs };
+  }
+
+  function updateNamePair(refs) {
+    const parts = [];
+    if (refs.cn) parts.push(`<span class="name-chip"><span class="k">CN</span><span class="v">${escapeHTML(refs.cn)}</span></span>`);
+    if (refs.en) parts.push(`<span class="name-chip"><span class="k">EN</span><span class="v">${escapeHTML(refs.en)}</span></span>`);
+    if (parts.length === 0) parts.push(`<span class="name-chip empty">待识别…</span>`);
+    refs.namePair.innerHTML = parts.join('');
+    // 栏头标题同步显示（优先英文名）
+    if (refs.headName) {
+      const title = refs.en || refs.cn || '';
+      refs.headName.textContent = title;
+      refs.headName.title = title;
+    }
+  }
+
+  // 自动翻译：根据输入内容语言判断，翻译另一种语言
+  async function autoTranslate(refs, rawVal, showLoading) {
+    const seq = ++refs.transSeq;
+    const isCn = hasChinese(rawVal);
+    if (isCn) { refs.cn = rawVal; }
+    else { refs.en = rawVal; }
+    updateNamePair(refs);
+
+    if (showLoading && refs.namePair) {
+      refs.namePair.innerHTML = '<span class="name-chip"><span class="v">翻译中…</span></span>';
+    }
+    try {
+      if (isCn) {
+        const en = await doTranslate(rawVal, 'zh-Hans', 'en');
+        if (seq !== refs.transSeq) return; // 已被更新的输入覆盖
+        refs.en = (en && en !== rawVal) ? en : '';
+      } else {
+        const cn = await doTranslate(rawVal, 'en', 'zh-Hans');
+        if (seq !== refs.transSeq) return;
+        // 若翻译结果仍是纯英文，说明翻译失败，不填入
+        refs.cn = (cn && (hasChinese(cn) || cn !== rawVal)) ? cn : '';
+      }
+      updateNamePair(refs);
+    } catch (e) {
+      // 翻译失败，保留原文一侧
+    } finally {
+      if (seq === refs.transSeq) {
+        updateNamePair(refs);
+      }
+    }
+  }
+
+  async function saveProductBlock(refs) {
+    const rawName = refs.name.value.trim();
+    if (!rawName) { showToast('请先输入产品名'); refs.name.focus(); return false; }
+    const customer = refs.customer.value.trim();
+    const tradeTerm = refs.tradeTerm.value;
+    const port = refs.port.value.trim();
+    const price = refs.price.value;
+
+    if (!customer) { showToast('Please enter customer name'); refs.customer.focus(); return false; }
+    if (!port) { showToast('Please enter port'); refs.port.focus(); return false; }
+    if (!price || isNaN(Number(price))) { showToast('Please enter valid price'); refs.price.focus(); return false; }
+
+    // 确保中英名称都已就绪；若尚未翻译过，保存前同步翻译一次
+    if (refs.lastInput !== rawName) {
+      refs.lastInput = rawName;
+      await autoTranslate(refs, rawName, true);
+    }
+
+    const codeVal = refs.codeCheck.checked ? refs.code.value.trim() : '';
+    const supplierVal = refs.supplierCheck.checked ? refs.supplier.value.trim() : 'Not Specified';
+    if (refs.supplierCheck.checked && !supplierVal) { showToast('Please enter supplier name'); refs.supplier.focus(); return false; }
+
+    const nowIso = new Date().toISOString();
+    const payload = {
+      name_cn: nullIfEmpty(refs.cn || (hasChinese(rawName) ? rawName : '')),
+      name_en: nullIfEmpty(refs.en || (!hasChinese(rawName) ? rawName : '')),
+      code: nullIfEmpty(codeVal),
+      customer: customer,
+      salesperson: nullIfEmpty(refs.salesperson.value),
+      supplier: supplierVal,
+      moq: nullIfEmpty(refs.moq.value),
+      packaging: nullIfEmpty(refs.package.value),
+      trade_term: tradeTerm,
+      port: port,
+      price: Number(price),
+      quote_date: todayStr(),
+      spec: nullIfEmpty(refs.spec.value),
+      remarks: nullIfEmpty(refs.remarks.value),
+      updated_at: nowIso
+    };
+
+    const oldText = refs.saveBtn.textContent;
+    refs.saveBtn.textContent = 'Saving...';
+    refs.saveBtn.disabled = true;
+    try {
+      const { error } = await supabaseClient.from('quotations').insert([payload]);
+      if (error) throw error;
+      showToast('Quotation synced to cloud');
+      $('qMetaTime').textContent = fmtTime(nowIso);
+      refs.savedTag.style.display = 'inline';
+      await loadData();
+      // 保存成功后将该栏从列表移除（逐条录入流程）
+      removeProductBlock(refs);
+      return true;
+    } catch (err) {
+      showToast('Save failed: ' + (err.message || err));
+      refs.saveBtn.textContent = oldText;
+      refs.saveBtn.disabled = false;
+      return false;
+    }
+  }
+
+  function removeProductBlock(refs) {
+    const i = productBlocks.findIndex(b => b.refs === refs);
+    if (i >= 0) {
+      productBlocks[i].el.remove();
+      productBlocks.splice(i, 1);
+    }
+    renumberBlocks();
+    updateEntryVisibility();
+  }
+
+  function renumberBlocks() {
+    productBlocks.forEach((b, i) => {
+      b.refs.idxEl.textContent = `#${i + 1}`;
+    });
+  }
+
+  function updateEntryVisibility() {
+    const has = productBlocks.length > 0;
+    $('productList').style.display = has ? 'flex' : 'none';
+    $('saveAllBtn').style.display = has ? 'inline-flex' : 'none';
+    // 首栏在存在录入栏时仍保留，方便继续追加产品
+  }
+
+  function parseProducts(text) {
+    return String(text || '')
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  async function generateBlocksFromSeed() {
+    const lines = parseProducts($('seedInput').value);
+    if (lines.length === 0) { showToast('请先输入产品名（每行一个）'); $('seedInput').focus(); return; }
+    lines.forEach(name => {
+      const b = buildProductBlock(name);
+      productBlocks.push(b);
+      $('productList').appendChild(b.el);
+    });
+    renumberBlocks();
+    updateEntryVisibility();
+    $('seedInput').value = '';
+    $('seedMeta').textContent = `已生成 ${lines.length} 个产品录入栏`;
+    showToast(`已生成 ${lines.length} 个产品录入栏`);
+    // 聚焦到第一个产品栏的客户输入
+    const first = productBlocks[productBlocks.length - lines.length];
+    if (first) first.refs.customer.focus();
+  }
+
+  function bindSeedUI() {
+    const seed = $('seedInput');
+    seed.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        generateBlocksFromSeed();
+      }
+    });
+    $('seedGoBtn').addEventListener('click', generateBlocksFromSeed);
+    $('clearAllBtn').addEventListener('click', () => {
+      if (productBlocks.length > 0 && !confirm('清空将移除当前所有未保存的录入栏，确定？')) return;
+      productBlocks.forEach(b => b.el.remove());
+      productBlocks.length = 0;
+      updateEntryVisibility();
+      $('seedInput').value = '';
+      $('seedMeta').textContent = '';
+      showToast('已清空');
+    });
+    $('saveAllBtn').addEventListener('click', saveAllBlocks);
+  }
+
+  async function saveAllBlocks() {
+    if (productBlocks.length === 0) return;
+    const btn = $('saveAllBtn');
+    btn.textContent = 'Saving...'; btn.disabled = true;
+    let ok = 0, fail = 0;
+    // 顺序保存，避免并发插入顺序错乱
+    for (const b of [...productBlocks]) {
+      const success = await saveProductBlock(b.refs);
+      if (success) ok++; else fail++;
+    }
+    btn.textContent = '全部保存'; btn.disabled = false;
+    showToast(`批量保存完成：成功 ${ok} 条${fail ? `，失败 ${fail} 条` : ''}`);
+    updateEntryVisibility();
+  }
+
+  /* ============ 删除 ============ */
+  window.deleteRecord = async function(id) {
+    if (!confirm('Are you sure you want to delete this record? This will also delete it from the cloud.')) return;
+    try {
+      const { error } = await supabaseClient.from('quotations').delete().eq('id', id);
+      if (error) throw error;
+      showToast('Record deleted from cloud');
+      await loadData();
+    } catch (err) { showToast('Delete failed: ' + (err.message || err)); }
+  };
+
+  /* ============ 查看 ============ */
+  window.viewRecord = function(id) {
+    const r = records.find(x => x.id === id);
+    if (!r) return;
+    $('modalTitle').textContent = 'View Quotation';
+    $('vNameCn').value = r.name_cn || '';
+    $('vNameEn').value = r.name_en || '';
+    $('vCode').value = r.code || '';
+    $('vCustomer').value = r.customer || '';
+    $('vSalesperson').value = r.salesperson || '';
+    $('vSupplier').value = r.supplier || 'Not Specified';
+    $('vMoq').value = r.moq || '';
+    $('vPackaging').value = r.packaging || '';
+    $('vTradeTerm').value = r.trade_term || '';
+    $('vPort').value = r.port || '';
+    $('vPrice').value = r.price != null ? Number(r.price).toFixed(2) : '';
+    $('vQuoteDate').value = r.quote_date || '';
+    $('vSpec').value = r.spec || '';
+    $('vRemarks').value = r.remarks || '';
+    $('modal').classList.add('show');
+  };
+
+  function closeModal() { $('modal').classList.remove('show'); }
+
+  /* ============ 导出 ============ */
+  function getExportRecords() {
+    const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
+    if (checkedBoxes.length === 0) return [];
+    const ids = Array.from(checkedBoxes).map(cb => Number(cb.value));
+    return records.filter(r => ids.includes(r.id));
+  }
+
+  function generateExportHtml(exportRecords) {
+    if (exportRecords.length === 0) return '';
+    const sorted = [...exportRecords].sort((a, b) => new Date(a.quote_date) - new Date(b.quote_date) || a.id - b.id);
+    const logoHtml = `<div style="text-align: center; margin-bottom: 20px;"><svg width="120" height="120" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><path d="M 85 40 L 85 85 C 40 100, 40 160, 100 160 C 160 160, 160 100, 115 85 L 115 40 Z" fill="none" stroke="#004098" stroke-width="12" stroke-linejoin="round"/><line x1="75" y1="30" x2="125" y2="30" stroke="#004098" stroke-width="12" stroke-linecap="round"/><path d="M 60 125 L 60 105 L 85 105 M 60 115 L 80 115" fill="none" stroke="#6b9e32" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M 140 125 L 140 105 L 125 120 L 110 105 L 110 125" fill="none" stroke="#6b9e32" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+    let html = `<div style="font-family: 'Times New Roman', Times, serif; font-size: 13px;">${logoHtml}
+      <table style="border-collapse: collapse; width: 100%; border: 3px double #333; text-align: center;" border="1" cellpadding="8" cellspacing="0">
+        <thead><tr style="background-color: #e6e6e6; font-weight: bold; font-family: 'Times New Roman', Times, serif;">
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Product Name</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Code</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">MOQ (kg)</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Package</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Trade Term</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Port</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Price (USD/kg)</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Lead Time/Tips</th>
+          <th style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">Designated Supplier</th>
+        </tr></thead><tbody>`;
+    sorted.forEach(r => {
+      html += `<tr>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.name_en || r.name_cn || '')}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.code || '')}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.moq || '')}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.packaging || '')}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.trade_term || '')}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.port || '')}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${r.price || ''}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.remarks || '')}</td>
+        <td style="border: 1px solid #333; font-family: 'Times New Roman', Times, serif;">${escapeHTML(r.supplier || 'Not Specified')}</td>
+      </tr>`;
+    });
+    html += `<tr><td colspan="9" style="border: 1px solid #333; text-align: right; font-size: 11px; font-style: italic; font-family: 'Times New Roman', Times, serif; padding: 8px;">Price valid in one week.</td></tr></tbody></table></div>`;
+    return html;
+  }
+
+  function exportExcel() {
+    if (records.length === 0) { showToast('No data to export'); return; }
+    const exportRecords = getExportRecords();
+    if (exportRecords.length === 0) { showToast('Please select records to export first!'); return; }
+    const tableHtml = generateExportHtml(exportRecords);
+    let fullHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>td,th{mso-number-format:"\\@"; font-family: "Times New Roman", Times, serif;}</style></head><body>' + tableHtml + '</body></html>';
+    const blob = new Blob(['\ufeff' + fullHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `Quotation_${new Date().toISOString().split('T')[0]}.xls`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url); showToast(`Exported ${exportRecords.length} records successfully`);
+  }
+
+  async function copyToClipboard() {
+    if (records.length === 0) { showToast('No data to copy'); return; }
+    const exportRecords = getExportRecords();
+    if (exportRecords.length === 0) { showToast('Please select records to copy first!'); return; }
+    const tableHtml = generateExportHtml(exportRecords);
+    if (navigator.clipboard && window.ClipboardItem) {
+      try {
+        const blob = new Blob([tableHtml], { type: 'text/html' });
+        const data = [new ClipboardItem({ "text/html": blob })];
+        await navigator.clipboard.write(data);
+        showToast(`Copied ${exportRecords.length} records. Ready to paste!`);
+        return;
+      } catch (err) { console.warn('Clipboard API failed, falling back.', err); }
+    }
+    const tempDiv = document.createElement('div');
+    tempDiv.style.position = 'fixed'; tempDiv.style.left = '-9999px'; tempDiv.style.top = '0'; tempDiv.style.opacity = '0'; tempDiv.contentEditable = 'true';
+    tempDiv.innerHTML = tableHtml;
+    document.body.appendChild(tempDiv);
+    let selection = null;
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(tempDiv);
+      selection = window.getSelection();
+      selection.removeAllRanges(); selection.addRange(range);
+      const successful = document.execCommand('copy');
+      showToast(successful ? `Copied ${exportRecords.length} records. Ready to paste!` : 'Copy failed, please try Export Excel instead');
+    } catch (e) { console.error('Copy error:', e); showToast('Copy failed, please try Export Excel instead'); }
+    finally {
+      if (selection) selection.removeAllRanges();
+      if (tempDiv.parentNode) tempDiv.parentNode.removeChild(tempDiv);
+    }
+  }
+
+  /* ============ 事件绑定 ============ */
+  function bindEvents() {
+    $('closeModalBtn').addEventListener('click', closeModal);
+    $('cancelBtn').addEventListener('click', closeModal);
+    $('modal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+    $('exportBtn').addEventListener('click', exportExcel);
+    $('copyBtn').addEventListener('click', copyToClipboard);
+    $('searchProduct').addEventListener('input', renderTable);
+    $('searchSalesperson').addEventListener('change', renderTable);
+    $('searchDateFrom').addEventListener('change', renderTable);
+    $('searchDateTo').addEventListener('change', renderTable);
+    $('resetFilters').addEventListener('click', () => {
+      $('searchProduct').value = ''; $('searchSalesperson').value = '';
+      $('searchDateFrom').value = ''; $('searchDateTo').value = '';
+      renderTable();
+    });
+    $('selectAll').addEventListener('change', function() {
+      document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = this.checked);
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
