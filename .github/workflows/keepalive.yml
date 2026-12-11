@@ -1,0 +1,23 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    # 每天 UTC 03:00（北京时间 11:00）执行一次
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase quotations table
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: sb_publishable_OhVVHaVlsyaN2PN_OrCc5g_tOXPRXfk" \
+            -H "Authorization: Bearer sb_publishable_OhVVHaVlsyaN2PN_OrCc5g_tOXPRXfk" \
+            "https://ztekvjtatpspoyiwviab.supabase.co/rest/v1/quotations?select=id&limit=1")
+          echo "HTTP status: $code"
+          if [ "$code" -ge 400 ]; then
+            echo "::error::Supabase responded with $code - project may be paused or key changed."
+            exit 1
+          fi
