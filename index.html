@@ -264,6 +264,59 @@
     font-size:12px;border-radius:6px;
   }
   .gate-lock:hover{color:var(--d);border-color:var(--d);background:var(--dl)}
+
+  /* ===== 页头工具区 ===== */
+  .header-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .btn-calc{
+    background:var(--pl);color:var(--p);border:1px solid transparent;padding:6px 14px;
+    font-size:12.5px;font-weight:700;border-radius:6px;
+  }
+  .btn-calc:hover{background:var(--p);color:#fff}
+
+  /* ===== 独立价格计算器 ===== */
+  .calc-overlay{
+    position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;
+    background:rgba(15,23,42,.55);backdrop-filter:blur(3px);padding:20px;
+  }
+  .calc-overlay.show{display:flex}
+  .calc-modal{
+    width:100%;max-width:420px;background:#fff;border-radius:14px;overflow:hidden;
+    box-shadow:0 24px 60px rgba(15,23,42,.25);border:1px solid var(--bc);
+  }
+  .calc-head{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:16px 20px;background:linear-gradient(90deg,#f1f6fd 0%,#f8fafc 100%);
+    border-bottom:1px solid var(--bc);
+  }
+  .calc-title{font-size:15px;font-weight:800;color:var(--p)}
+  .calc-body{padding:20px}
+  .calc-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+  .calc-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .calc-field label{font-size:11px;font-weight:700;color:var(--tmu);letter-spacing:.02em}
+  .calc-field input,.calc-field select{
+    width:100%;height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:7px;
+    font-size:13.5px;font-family:inherit;outline:none;transition:all .15s;background:#fff;
+  }
+  .calc-field input:focus,.calc-field select:focus{border-color:var(--p);box-shadow:0 0 0 3px var(--pl)}
+  .calc-formula{
+    font-size:11px;color:var(--tmu);text-align:center;padding:8px 0;font-family:ui-monospace,Consolas,monospace;
+    word-break:break-all;line-height:1.5;min-height:16px;
+  }
+  .calc-result{
+    display:flex;align-items:baseline;justify-content:center;gap:6px;
+    background:linear-gradient(135deg,#f1f6fd,#e6eef8);border:1px solid #d7e5f5;
+    border-radius:10px;padding:16px 12px;
+  }
+  .calc-result-label{font-size:11px;font-weight:800;color:var(--p);letter-spacing:.05em;text-transform:uppercase}
+  .calc-result-value{
+    font-size:26px;font-weight:800;color:var(--p);font-variant-numeric:tabular-nums;
+    line-height:1.1;word-break:break-all;
+  }
+  .calc-result-unit{font-size:12px;color:var(--tmu);font-weight:600}
+  .calc-foot{padding:12px 20px 18px;display:flex;justify-content:flex-end}
+  @media(max-width:520px){
+    .calc-row{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
@@ -287,7 +340,22 @@
 <div class="wrap locked" id="appRoot">
   <div class="header">
     <h1>Quotation System <span class="badge">Cloud Sync</span></h1>
-    <button class="gate-lock" id="lockBtn" type="button" title="退出并锁定">锁定</button>
+    <div class="header-tools">
+      <button class="btn-calc" id="calcBtn" type="button" title="打开价格计算器">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:5px;flex:none;">
+          <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+          <line x1="8" y1="6" x2="16" y2="6"></line>
+          <line x1="8" y1="11" x2="8" y2="11"></line>
+          <line x1="12" y1="11" x2="12" y2="11"></line>
+          <line x1="16" y1="11" x2="16" y2="11"></line>
+          <line x1="8" y1="15" x2="8" y2="15"></line>
+          <line x1="12" y1="15" x2="12" y2="15"></line>
+          <line x1="16" y1="15" x2="16" y2="18"></line>
+        </svg>
+        价格计算
+      </button>
+      <button class="gate-lock" id="lockBtn" type="button" title="退出并锁定">锁定</button>
+    </div>
   </div>
 
   <div class="tabs">
@@ -402,6 +470,51 @@
   <option value="Cartagena">Colombia</option><option value="Guayaquil">Ecuador</option><option value="Puerto Cortes">Honduras</option>
 </datalist>
 
+<!-- ================= 独立价格计算器 ================= -->
+<div class="calc-overlay" id="calcOverlay">
+  <div class="calc-modal" role="dialog" aria-modal="true" aria-labelledby="calcTitle">
+    <div class="calc-head">
+      <div class="calc-title" id="calcTitle">价格计算器</div>
+      <button class="modal-close" id="calcCloseBtn" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="calc-body">
+      <div class="calc-row">
+        <div class="calc-field">
+          <label>RMB 含税价</label>
+          <input type="number" id="calcRmb" step="0.01" min="0" placeholder="例如 420">
+        </div>
+        <div class="calc-field">
+          <label>汇率</label>
+          <input type="number" id="calcRate" step="0.0001" min="0" value="6.65">
+        </div>
+      </div>
+      <div class="calc-row">
+        <div class="calc-field">
+          <label>进仓费 (USD/kg)</label>
+          <input type="number" id="calcFee" step="0.001" min="0" value="0.03">
+        </div>
+        <div class="calc-field">
+          <label>退税档位</label>
+          <select id="calcRebate">
+            <option value="0.13" selected>退税 13%</option>
+            <option value="0.09">退税 9%</option>
+            <option value="0">不退税</option>
+          </select>
+        </div>
+      </div>
+      <div class="calc-formula" id="calcFormula"></div>
+      <div class="calc-result">
+        <span class="calc-result-label">USD FOB</span>
+        <span class="calc-result-value" id="calcResult">--</span>
+        <span class="calc-result-unit">/kg</span>
+      </div>
+    </div>
+    <div class="calc-foot">
+      <button class="btn-d" id="calcResetBtn" type="button">重置</button>
+    </div>
+  </div>
+</div>
+
 <!-- 只读查看模态框 -->
 <div class="modal-overlay" id="modal">
   <div class="modal">
@@ -462,6 +575,8 @@
 
   // Supabase 客户端延迟到通过口令后才创建，未解锁时不存在
   let supabaseClient = null;
+  // 价格计算器只绑定一次事件，避免重复绑定
+  let calcBound = false;
 
   async function sha256Hex(text) {
     if (!window.crypto || !crypto.subtle) {
@@ -476,6 +591,7 @@
     $('appRoot').classList.remove('locked');
     $('gateInput').value = '';
     $('gateErr').textContent = '';
+    if (!calcBound) { bindCalculator(); calcBound = true; }
     if (!supabaseClient) {
       supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       init();
@@ -530,6 +646,83 @@
       $('gateEl').classList.add('show');
       setTimeout(() => { const i = $('gateInput'); if (i) i.focus(); }, 50);
     }
+  }
+
+  /* ============ 独立价格计算器 ============ */
+  // 公式与原 Excel 一致：
+  //   USD FOB = RMB价 ÷ 汇率 ÷ (1 + 退税率) + 进仓费(USD/kg)
+  // 退税率：13% → ÷1.13，9% → ÷1.09，不退税 → ÷1（即不除）
+  function calcUsdFob(rmb, rate, rebate, fee) {
+    if (!isFinite(rmb) || !isFinite(rate) || rate <= 0) return null;
+    const divisor = 1 + (isFinite(rebate) ? rebate : 0);
+    const base = rmb / rate / divisor;
+    const total = base + (isFinite(fee) ? fee : 0);
+    return isFinite(total) ? total : null;
+  }
+
+  function recalcPrice() {
+    const rmb = parseFloat($('calcRmb').value);
+    const rate = parseFloat($('calcRate').value);
+    const fee = parseFloat($('calcFee').value);
+    const rebate = parseFloat($('calcRebate').value);
+
+    const rebatePct = Math.round((isFinite(rebate) ? rebate : 0) * 100);
+    const divisor = 1 + (isFinite(rebate) ? rebate : 0);
+    const feeVal = isFinite(fee) ? fee : 0;
+
+    // 公式说明（数字无效时用占位符）
+    const rmbTxt = isFinite(rmb) ? String(rmb) : 'RMB';
+    const rateTxt = (isFinite(rate) && rate > 0) ? String(rate) : '汇率';
+    let formula = `${rmbTxt} ÷ ${rateTxt}`;
+    if (divisor !== 1) formula += ` ÷ ${divisor.toFixed(2)}`;
+    formula += ` + ${feeVal}`;
+    $('calcFormula').textContent = `USD FOB = ${formula}   (退税 ${rebatePct}%)`;
+
+    const out = calcUsdFob(rmb, rate, rebate, feeVal);
+    const resEl = $('calcResult');
+    if (out === null) {
+      resEl.textContent = '--';
+      resEl.style.color = '#94a3b8';
+      resEl.title = isFinite(rate) && rate <= 0 ? '汇率必须大于 0' : '请输入有效的 RMB 价和汇率';
+    } else {
+      resEl.textContent = out.toFixed(2);
+      resEl.style.color = 'var(--p)';
+      resEl.title = '';
+    }
+  }
+
+  function openCalc() {
+    $('calcOverlay').classList.add('show');
+    recalcPrice();
+    setTimeout(() => { const i = $('calcRmb'); if (i) i.focus(); }, 60);
+  }
+  function closeCalc() { $('calcOverlay').classList.remove('show'); }
+
+  function bindCalculator() {
+    $('calcBtn').addEventListener('click', openCalc);
+    $('calcCloseBtn').addEventListener('click', closeCalc);
+    $('calcOverlay').addEventListener('click', function (e) {
+      if (e.target === this) closeCalc();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && $('calcOverlay').classList.contains('show')) closeCalc();
+    });
+    ['calcRmb', 'calcRate', 'calcFee'].forEach(id => {
+      $(id).addEventListener('input', recalcPrice);
+    });
+    $('calcRebate').addEventListener('change', recalcPrice);
+    // 面板内按 Enter 只重新计算，不触发任何保存
+    $('calcOverlay').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); recalcPrice(); }
+    });
+    $('calcResetBtn').addEventListener('click', function () {
+      $('calcRmb').value = '';
+      $('calcRate').value = '6.65';
+      $('calcFee').value = '0.03';
+      $('calcRebate').value = '0.13';
+      recalcPrice();
+      $('calcRmb').focus();
+    });
   }
 
   /* ============ 工具 ============ */
